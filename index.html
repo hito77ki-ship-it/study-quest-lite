@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Quest Lite</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f2f3eb; color: #24392e; font: 16px/1.6 system-ui, sans-serif; }
+    main { width: min(100% - 32px, 600px); margin: clamp(28px, 7vw, 76px) auto; }
+    h1 { margin: 0 0 18px; font-size: clamp(30px, 7vw, 48px); line-height: 1.1; letter-spacing: -.05em; }
+    h2 { margin: 0 0 12px; font-size: 1rem; }
+    section, form { margin-bottom: 16px; padding: 20px; border-radius: 16px; background: #fff; }
+    .today { background: #234738; color: #fff; }
+    .today p { margin: 0; }
+    output { margin-right: .3em; color: #e4f1a3; font-size: 2.5rem; font-weight: 750; line-height: 1; }
+    .fields { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+    label { min-width: 0; font-size: .875rem; font-weight: 650; }
+    input, button { min-height: 42px; border: 1px solid #aebfb4; border-radius: 8px; font: inherit; }
+    input { display: block; width: 100%; margin-top: 4px; padding: 6px 10px; color: inherit; }
+    button { padding: 6px 12px; color: #234738; background: #fff; cursor: pointer; }
+    button:hover { background: #eef3e7; }
+    button[type="submit"] { width: 100%; margin-top: 12px; border-color: #234738; background: #234738; color: #fff; font-weight: 650; }
+    button[type="submit"]:hover { background: #35604b; }
+    ul { margin: 0; padding: 0; list-style: none; }
+    li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #dce3dd; }
+    li span { min-width: 0; overflow-wrap: anywhere; }
+    li button { flex: none; font-size: .875rem; }
+    #empty, #notice { margin: 0; color: #4e6257; }
+    #notice:not(:empty) { margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Study Quest Lite</h1>
+    <section class="today" aria-labelledby="today-title">
+      <h2 id="today-title">今日の勉強時間</h2>
+      <p><output id="total">0</output>分</p>
+    </section>
+    <form id="study-form" aria-labelledby="form-title">
+      <h2 id="form-title">勉強を記録</h2>
+      <div class="fields">
+        <label>科目<input name="subject" placeholder="例：簿記" maxlength="60" required></label>
+        <label>時間（分）<input name="minutes" type="number" min="1" max="1440" required></label>
+      </div>
+      <button type="submit">記録する</button>
+      <p id="notice" role="status"></p>
+    </form>
+    <section aria-labelledby="history-title">
+      <h2 id="history-title">勉強の履歴</h2>
+      <p id="empty">まだ記録がありません。</p>
+      <ul id="history"></ul>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector('#study-form');
+    const historyList = document.querySelector('#history');
+    const notice = document.querySelector('#notice');
+    const storageKey = 'study-quest-lite-records';
+    const today = () => new Date().toLocaleDateString('ja-JP');
+    let records = [];
+    try { records = JSON.parse(localStorage.getItem(storageKey)) ?? []; }
+    catch { notice.textContent = '保存済みの記録を読み込めませんでした。'; }
+
+    function save() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(records));
+        notice.textContent = '';
+      } catch { notice.textContent = '記録を保存できませんでした。この画面を閉じると変更が消えます。'; }
+      render();
+    }
+
+    function render() {
+      const date = today();
+      const total = records.reduce((sum, record) => sum + (record.date === date ? record.minutes : 0), 0);
+      document.querySelector('#total').textContent = total;
+      document.querySelector('#empty').hidden = records.length > 0;
+      historyList.replaceChildren();
+      records.forEach((record, index) => {
+        const row = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = `${record.date} · ${record.subject} · ${record.minutes}分`;
+        const remove = document.createElement('button');
+        remove.textContent = '削除';
+        remove.setAttribute('aria-label', `${record.subject} ${record.minutes}分の記録を削除`);
+        remove.addEventListener('click', () => { records.splice(index, 1); save(); });
+        row.append(label, remove);
+        historyList.append(row);
+      });
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const subject = form.elements.subject.value.trim();
+      if (!subject) { notice.textContent = '科目を入力してください。'; return; }
+      records.unshift({ subject, minutes: form.elements.minutes.valueAsNumber, date: today() });
+      form.reset();
+      save();
+    });
+    window.addEventListener('focus', render);
+    render();
+  </script>
+</body>
+</html>
